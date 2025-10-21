@@ -1,0 +1,157 @@
+﻿<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<title>YAHO Chat</title>
+<style>
+    body { font-family: Arial, sans-serif; background: #121212; color: #fff; display: flex; flex-direction: column; height: 100vh; margin: 0; }
+    #chatContainer { flex: 1; overflow-y: auto; padding: 20px; background: #1e1e1e; }
+    .message { margin-bottom: 10px; }
+    .user { color: #00ffea; }
+    .bot { color: #ffcc00; }
+    #inputContainer { display: flex; padding: 10px; background: #222; }
+    #userInput { flex: 1; padding: 10px; font-size: 16px; border: none; border-radius: 5px; }
+    #sendBtn { padding: 10px 20px; margin-left: 10px; font-size: 16px; border: none; border-radius: 5px; background: #ffcc00; cursor: pointer; }
+    #sendBtn:hover { background: #e6b800; }
+    #version { font-size: 10px; position: absolute; top: 5px; right: 10px; color: #888; }
+</style>
+</head>
+<body>
+
+<h1>YAHO Chat</h1>
+<div id="version">1.1.24</div>
+<div id="chatContainer"></div>
+<div id="inputContainer">
+    <input type="text" id="userInput" placeholder="Mesajınızı yazın..." />
+    <button id="sendBtn">GÖNDER</button>
+</div>
+
+<script>
+// Tüm diyaloglar hafızada
+const dialogs = {
+    // Genel sorular
+    "merhaba": "Merhaba ben YAHO, sana nasıl yardımcı olabilirim?",
+    "ankara'nın harflerini ayır": "A N K A R A",
+    "5 + 7 kaç eder": "12",
+    "türkiye'nin başkenti neresidir": "Ankara",
+    "dünya hangi gezegenin etrafında döner": "Dünya, Güneş'in etrafında döner.",
+    "python nedir": "Python, yüksek seviyeli bir programlama dilidir.",
+    "kedi kelimesinin eş anlamlısı": "Pisi, Feline",
+    "10 çarpı 3 kaç eder": "30",
+    "nil nehir midir": "Evet, Nil Afrika'nın en uzun nehridir.",
+    "su nedir": "Su, H2O molekülünden oluşur.",
+    "mutluluk kelimesinin zıt anlamlısı": "Üzüntü",
+    "4= kaç eder": "4",
+    "16 sayısının karekökü nedir": "4",
+    "renkleri say": "Kırmızı, mavi, yeşil, sarı, siyah, beyaz",
+    "meyveleri say": "Elma, armut, muz, çilek, kiraz",
+    "hayvanları say": "Kedi, köpek, aslan, fil, kuş",
+    "fonksiyon toplama(5, 7) sonucu ne": "12",
+    "fonksiyon kare(4) sonucu ne": "16",
+    "fonksiyon harflerine_ayir(\"ANKARA\") sonucu ne": "A N K A R A",
+    "buluşalım": "Ben bir yapay zekâyım, seni fiziksel olarak göremem veya duyamam",
+    "başka hangi dillerde konuşabiliyorsun": "YALİGE'nin Sistem arayüzü gereği sadece Türkçe konuşabilirim",
+    "anladım": "Sana yardımcı olabildiğim için sevindim",
+    "anlamadım": "Tam olarak neyi anlamadınız? Size yardımcı olabilmem için bunu öğrenmem gerekiyor",
+    "teşekkürler": "Rica ederim, sana yardımcı olabildiğim için sevindim",
+    "salak": "Benimle bu tarz konuşman beni açıkçası rahatsız ediyor, Lütfen böyle konuşmaya ve küfür etmeye devam etmeyiniz",
+    "amına koyayım": "Benimle bu tarz konuşman beni açıkçası rahatsız ediyor, Lütfen böyle konuşmaya ve küfür etmeye devam etmeyiniz",
+    "görsel oluşturucaz": "Şuanki sürümümde (1.1.24) böyle bir destek bulunmamaktadır"
+};
+
+// Eş anlamlılar
+const esAnlam = {
+    "mutlu": "Sevinçli",
+    "üzgün": "Mutsuz",
+    "hızlı": "Çabuk",
+    "yavaş": "Ağır",
+    "büyük": "Geniş",
+    "küçük": "Minik",
+    "zeki": "Akıllı",
+    "aptal": "Budala",
+    "güzel": "Hoş",
+    "çirkin": "Kötü",
+    "kolay": "Basit",
+    "zor": "Güç",
+    "sıcak": "Ilık",
+    "soğuk": "Serin",
+    "temiz": "Saf",
+    "kirli": "Pis",
+    "lamba": "Bulunmamaktadır",
+    "kamera": "Bulunmamaktadır"
+};
+
+// Zıt anlamlar
+const zitAnlam = {
+    "mutlu": "Üzgün",
+    "üzgün": "Mutlu",
+    "hızlı": "Yavaş",
+    "yavaş": "Hızlı",
+    "büyük": "Küçük",
+    "küçük": "Büyük",
+    "zeki": "Aptal",
+    "aptal": "Zeki",
+    "güzel": "Çirkin",
+    "çirkin": "Güzel",
+    "kolay": "Zor",
+    "zor": "Kolay",
+    "sıcak": "Soğuk",
+    "soğuk": "Sıcak",
+    "temiz": "Kirli",
+    "kirli": "Temiz",
+    "mikroskop": "Bulunmamaktadır"
+};
+
+// Eş sesliler
+const esSesli = {
+    "gül": "Gül (çiçek), Gül (fiil, gülmek)",
+    "kara": "Kara (renk), Kara (kara toprağı)",
+    "yüz": "Yüz (vücut), Yüz (sayı)",
+    "alt": "Alt (değer), Alt (yer, aşağı)"
+};
+
+// Fonksiyon: mesaj işleme ve cevap alma
+function getResponse(msg) {
+    msg = msg.toLowerCase().trim();
+
+    // Öncelikli: tam eşleşme
+    if(dialogs[msg]) return dialogs[msg];
+
+    // Eş anlam, zıt anlam, eş sesli kontrol
+    for(let key in esAnlam) if(msg.includes(key) && msg.includes("eş anlamlı")) return esAnlam[key];
+    for(let key in zitAnlam) if(msg.includes(key) && msg.includes("zıt anlamlı")) return zitAnlam[key];
+    for(let key in esSesli) if(msg.includes(key) && msg.includes("eş seslisi")) return esSesli[key];
+
+    // Bulamazsa rastgele uyarı
+    return "Bunu anlayamadım, tekrar denemek ister misiniz?";
+}
+
+// Mesaj ekleme fonksiyonu
+function addMessage(sender, text) {
+    const container = document.getElementById("chatContainer");
+    const div = document.createElement("div");
+    div.classList.add("message", sender);
+    div.textContent = `${sender.toUpperCase()}: ${text}`;
+    container.appendChild(div);
+    container.scrollTop = container.scrollHeight;
+}
+
+// Buton tıklama
+document.getElementById("sendBtn").addEventListener("click", () => {
+    const input = document.getElementById("userInput");
+    const msg = input.value;
+    if(msg.trim() === "") return;
+    addMessage("user", msg);
+    const response = getResponse(msg);
+    setTimeout(() => addMessage("yaho", response), 500); // YAHO cevap süresi
+    input.value = "";
+});
+
+// Enter ile gönder
+document.getElementById("userInput").addEventListener("keypress", (e) => {
+    if(e.key === "Enter") document.getElementById("sendBtn").click();
+});
+</script>
+
+</body>
+</html>
